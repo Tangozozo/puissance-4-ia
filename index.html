@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1426">
+  <meta name="description" content="Joue au Puissance 4 contre une IA avec trois niveaux de difficulté.">
+  <title>Puissance 4 — contre l’IA</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0d1426;--panel:#111d35;--blue:#204a96;--gold:#ffc146;--red:#ff5b71;--muted:#aabbd9;--text:#f5f7ff}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#1b2d50 0, var(--bg) 55%);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px}
+    main{width:min(100%,650px)}header{text-align:center;margin:0 0 20px}header p{color:var(--muted);font-size:.85rem;letter-spacing:.16em;font-weight:700;margin:0 0 8px}h1{font-size:clamp(2rem,7vw,3.5rem);letter-spacing:-.055em;margin:0}.scores{margin:16px auto 0;color:var(--muted);font-weight:750;font-size:.9rem}.scores b{color:var(--text)}
+    .game{background:rgba(17,29,53,.86);border:1px solid #273856;border-radius:24px;padding:clamp(14px,4vw,26px);box-shadow:0 25px 80px #0005}.status{min-height:28px;text-align:center;font-weight:700;margin:2px 0 15px}.board{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(5px,1.4vw,11px);background:var(--blue);padding:clamp(8px,2vw,15px);border-radius:18px;box-shadow:inset 0 2px 7px #ffffff20;touch-action:manipulation}
+    .cell{border:0;padding:0;aspect-ratio:1;border-radius:50%;background:#121d33;box-shadow:inset 0 4px 10px #0008;cursor:pointer;transition:transform .15s,background .15s}.cell:hover{transform:scale(.95);background:#1b2a47}.cell.human{background:radial-gradient(circle at 32% 27%,#ffe5a8,var(--gold) 50%,#cf8427);box-shadow:inset 0 2px 4px #fff8,0 3px 12px #ffc14635}.cell.ai{background:radial-gradient(circle at 32% 27%,#ffb4bf,var(--red) 50%,#b82c49);box-shadow:inset 0 2px 4px #fff8,0 3px 12px #ff5b7135}.cell:disabled{cursor:default}.controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:20px}.controls label{color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.1em}select,button.action{font:inherit;color:var(--text);background:#1a2945;border:1px solid #344765;border-radius:10px;padding:10px 14px}button.action{cursor:pointer;background:#f5f7ff;color:#111a2b;border-color:#f5f7ff;font-weight:800}button.action:hover{background:var(--gold);border-color:var(--gold)}.hint{text-align:center;color:#8193b4;font-size:.82rem;margin:15px 0 0}
+    @media(max-width:420px){body{padding:14px}.game{padding:12px;border-radius:18px}.status{font-size:.9rem}.controls{gap:8px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header><p>UN CLASSIQUE, UN PEU DE STRATÉGIE</p><h1>Puissance 4</h1><div class="scores"><b>TOI <span id="human-score">0</span></b>　·　<b>IA <span id="ai-score">0</span></b></div></header>
+    <section class="game" aria-label="Partie de Puissance 4">
+      <div class="status" id="status" aria-live="polite">À toi de jouer — choisis une colonne</div>
+      <div class="board" id="board" role="grid" aria-label="Plateau de Puissance 4"></div>
+      <div class="controls"><label for="difficulty">NIVEAU</label><select id="difficulty"><option value="0">Facile</option><option value="1" selected>Moyen</option><option value="2">Difficile</option></select><button class="action" id="reset">Nouvelle partie</button></div>
+      <p class="hint">Clique dans une colonne pour y déposer ton pion.</p>
+    </section>
+  </main>
+  <script>
+    (()=>{
+      const R=6,C=7,H=1,A=2,boardEl=document.querySelector('#board'),statusEl=document.querySelector('#status');
+      let grid,over=false,thinking=false,humanScore=0,aiScore=0;
+      const fresh=()=>Array.from({length:R},()=>Array(C).fill(0));
+      function render(){boardEl.replaceChildren();for(let r=0;r<R;r++)for(let c=0;c<C;c++){const b=document.createElement('button');b.className='cell'+(grid[r][c]===H?' human':grid[r][c]===A?' ai':'');b.setAttribute('role','gridcell');b.setAttribute('aria-label',`Ligne ${r+1}, colonne ${c+1}${grid[r][c]===H?', ton pion':grid[r][c]===A?", pion de l’IA":', vide'}`);b.disabled=over||thinking||grid[0][c]!==0;b.addEventListener('click',()=>play(c));boardEl.append(b)}}
+      function drop(b,c,p){for(let r=R-1;r>=0;r--)if(!b[r][c]){b[r][c]=p;return r}return -1}
+      function undo(b,c){for(let r=0;r<R;r++)if(b[r][c]){b[r][c]=0;return}}
+      const moves=b=>[0,1,2,3,4,5,6].filter(c=>b[0][c]===0).sort((a,d)=>Math.abs(3-a)-Math.abs(3-d));
+      const full=b=>b[0].every(Boolean);
+      function won(b,p){for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(b[r][c]===p){if(c+3<C&&[1,2,3].every(i=>b[r][c+i]===p))return true;if(r+3<R&&[1,2,3].every(i=>b[r+i][c]===p))return true;if(r+3<R&&c+3<C&&[1,2,3].every(i=>b[r+i][c+i]===p))return true;if(r>=3&&c+3<C&&[1,2,3].every(i=>b[r-i][c+i]===p))return true}return false}
+      function windowScore(vals){let a=0,h=0,e=0;for(const v of vals){if(v===A)a++;else if(v===H)h++;else e++}if(a&&h)return 0;if(a===4)return 100000;if(h===4)return-100000;if(a===3&&e===1)return 90;if(a===2&&e===2)return 12;if(h===3&&e===1)return-100;if(h===2&&e===2)return-10;return 0}
+      function evaluate(b){let s=0;for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(b[r][c]===A)s+=3-Math.abs(3-c);for(let r=0;r<R;r++)for(let c=0;c<C-3;c++)s+=windowScore([b[r][c],b[r][c+1],b[r][c+2],b[r][c+3]]);for(let r=0;r<R-3;r++)for(let c=0;c<C;c++)s+=windowScore([b[r][c],b[r+1][c],b[r+2][c],b[r+3][c]]);for(let r=0;r<R-3;r++)for(let c=0;c<C-3;c++)s+=windowScore([b[r][c],b[r+1][c+1],b[r+2][c+2],b[r+3][c+3]]);for(let r=3;r<R;r++)for(let c=0;c<C-3;c++)s+=windowScore([b[r][c],b[r-1][c+1],b[r-2][c+2],b[r-3][c+3]]);return s}
+      function minimax(b,d,alpha,beta,max){if(won(b,A))return 1000000+d;if(won(b,H))return-1000000-d;if(d===0||full(b))return evaluate(b);if(max){let v=-Infinity;for(const c of moves(b)){drop(b,c,A);v=Math.max(v,minimax(b,d-1,alpha,beta,false));undo(b,c);alpha=Math.max(alpha,v);if(alpha>=beta)break}return v}else{let v=Infinity;for(const c of moves(b)){drop(b,c,H);v=Math.min(v,minimax(b,d-1,alpha,beta,true));undo(b,c);beta=Math.min(beta,v);if(alpha>=beta)break}return v}}
+      function choose(){const level=+document.querySelector('#difficulty').value;if(level===0){const m=moves(grid);return m[Math.floor(Math.random()*m.length)]}const depth=level===1?4:6;let best=-Infinity,col=-1;for(const c of moves(grid)){drop(grid,c,A);const s=minimax(grid,depth-1,-Infinity,Infinity,false);undo(grid,c);if(s>best){best=s;col=c}}return col}
+      function finish(message,winner){over=true;statusEl.textContent=message;if(winner===H)humanScore++;if(winner===A)aiScore++;document.querySelector('#human-score').textContent=humanScore;document.querySelector('#ai-score').textContent=aiScore;render()}
+      function play(c){if(over||thinking||grid[0][c])return;drop(grid,c,H);if(won(grid,H)){render();finish('Bien joué, tu as gagné !',H);return}if(full(grid)){render();finish('Match nul !',0);return}thinking=true;statusEl.textContent='L’IA réfléchit…';render();setTimeout(()=>{const col=choose();if(col>=0)drop(grid,col,A);thinking=false;if(won(grid,A)){render();finish('L’IA remporte la partie.',A)}else if(full(grid)){render();finish('Match nul !',0)}else{statusEl.textContent='À toi de jouer — choisis une colonne';render()}},120)}
+      function reset(){grid=fresh();over=false;thinking=false;statusEl.textContent='À toi de jouer — choisis une colonne';render()}
+      document.querySelector('#reset').addEventListener('click',reset);grid=fresh();render();
+    })();
+  </script>
+</body>
+</html>
