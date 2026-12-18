@@ -9,7 +9,7 @@
 [![Web Edition](https://img.shields.io/badge/Web-Vanilla_HTML%2FJS-F7DF1E?style=flat-square&logo=javascript&logoColor=black)](#play-in-the-browser)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-10b981?style=flat-square)](#project-structure)
 
-[Play Online](https://tangozozo.github.io/puissance-4-ia/) · [AI Engine](#ai-engine--heuristic) · [Difficulty Levels](#difficulty-levels) · [Quick Start](#quick-start)
+**🇬🇧 English** · [🇫🇷 Français](README.fr.md) · [Play Online](https://tangozozo.github.io/puissance-4-ia/) · [AI Engine](#ai-engine--heuristic) · [Difficulty Levels](#difficulty-levels) · [Quick Start](#quick-start)
 
 </div>
 
